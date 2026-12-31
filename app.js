@@ -6,8 +6,8 @@ const size=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;R.setSi
 const tl=new T.TextureLoader,tex=f=>tl.load('a/'+f);
 let slots=[],P={},spr={},sel,finalOn=false,ready=false;
 // front-facing slots: [height 0..1, angle]
-const S=Array.from({length:20},(_,i)=>[.2+(i*7%20)*.028,i*2.39996]);
-const BR=.48;let G;
+const P2=Math.PI,S=[[.24,0],[.24,P2/2],[.24,P2],[.24,-P2/2],[.43,P2/4],[.43,3*P2/4],[.43,-3*P2/4],[.43,-P2/4],[.62,0],[.62,P2]];
+const BR=.55;const posOf=p=>p.pos??p.slot%10,getMe=()=>JSON.parse(localStorage.getItem('me')||'null');let G;
 const geo=fetch('a/ball.json').then(r=>r.json()).then(d=>G=Object.fromEntries(Object.entries(d).map(([k,v])=>{const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(v.p,3));g.setIndex(v.i);g.computeVertexNormals();return[k,g]})));
 const mgr=new T.LoadingManager;mgr.setURLModifier(u=>/normal[^/]*\.png$/i.test(u)?'data:image/gif;base64,R0lGODlhAQABAIAAAICA/wAAACwAAAAAAQABAAACAkQBADs=':u);
 new T.FBXLoader(mgr).load('a/tree.fbx',o=>{
@@ -17,9 +17,8 @@ new T.FBXLoader(mgr).load('a/tree.fbx',o=>{
  b.setFromObject(o);const rad=(b.max.x-b.min.x)/2,ray=new T.Raycaster;
  const V3=[],q=new T.Vector3;(leaves.length?leaves:[o]).forEach(m=>{const at=m.geometry.attributes.position;for(let i=0;i<at.count;i++){q.fromBufferAttribute(at,i).applyMatrixWorld(m.matrixWorld);V3.push([Math.hypot(q.x,q.z),Math.atan2(q.x,q.z),q.y])}});
  const far=(a,y,dy)=>{let best=null;for(const v of V3)if(Math.abs(Math.atan2(Math.sin(v[1]-a),Math.cos(v[1]-a)))<.22&&Math.abs(v[2]-y)<dy&&(!best||v[0]>best[0]))best=v;return best};
- // hang each ball from a real branch tip
- slots=S.map(([h,a])=>{const y=h*10,t=far(a,y,.5)||far(a,y,1.5)||[rad*(1-h),a,y],low=far(t[1],t[2]-.65,.3),pt=(r,y)=>new T.Vector3(Math.sin(t[1])*r,y,Math.cos(t[1])*r),pos=pt(Math.max(t[0],low?low[0]+.15:0),t[2]-.65);pos.tip=pt(t[0],t[2]);return pos});
- geo.then(()=>{ ready=true;draw()})},undefined,()=>$('stats').textContent='Ağac modeli yüklənmədi. Səhifəni yeniləyin.');
+ slots=S.map(([h,a])=>{const y=h*10,t=far(a,y,.5)||far(a,y,1.5);return new T.Vector3(Math.sin(a),0,Math.cos(a)).multiplyScalar(t?t[0]:rad*(1-h)).setY(y)});
+ geo.then(()=>{ marks.forEach((m,i)=>{m.position.copy(slots[i]);balls.add(m)});ready=true;draw()})},undefined,()=>$('stats').textContent='Ağac modeli yüklənmədi. Səhifəni yeniləyin.');
 function ball(p,i){const b=new T.Group,col=[0xd40f16,0x1726d8,0x0f8a4a,0xe0a11b,0x8a2be2][i%5],ph=new T.Group;
  b.add(new T.Mesh(G.body,new T.MeshPhongMaterial({color:col,emissive:col,emissiveIntensity:.22,specular:0xffffff,shininess:90,side:T.DoubleSide})),new T.Mesh(G.metal,new T.MeshPhongMaterial({color:0xe8e8e8,emissive:0x333333,specular:0xffffff,shininess:120,side:T.DoubleSide})));
  const a=.8,d=new T.RingGeometry(.001,a,48,12),v=d.attributes.position;for(let k=0;k<v.count;k++)v.setZ(k,Math.sqrt(1.04*1.04-v.getX(k)**2-v.getY(k)**2));
@@ -33,18 +32,36 @@ function draw(){const a=Object.entries(P).sort((x,y)=>x[1].slot-y[1].slot),n=a.f
  $('list').replaceChildren(...a.map(([id,p])=>{const li=document.createElement('li'),im=new Image,b=document.createElement('button');im.src=p.img;im.alt='';im.loading='lazy';b.textContent=`@${p.name} ${p.at?'✅ bəzəyib':'⏳ hələ bəzəməyib'}`;li.className=p.at?'on':'';b.onclick=()=>open_(id);li.append(im,b);return li}));
  $('notes').replaceChildren(...a.filter(x=>x[1].note).map(([,p])=>{const li=document.createElement('li');li.textContent=`@${p.name}: ${p.note}`;return li}));
  if(!ready)return;
- for(const id in spr)if(!P[id]?.at||spr[id].key!==P[id].name+P[id].img){world.remove(spr[id],spr[id].line);delete spr[id]}
- for(const[id,p]of a)if(p.at&&!spr[id]){const s=ball(p,p.slot);s.add(label(p.name));s.key=p.name+p.img;s.to=slots[p.slot];
-  const fresh=!calm&&Date.now()-p.at<6000;s.position.copy(fresh?new T.Vector3(0,3,12):s.to);if(fresh)ding([880,1320]);s.line=new T.Line(new T.BufferGeometry().setFromPoints([s.to.clone().setY(s.to.y+.58),s.to.tip]),new T.LineBasicMaterial({color:0xf4cf73}));spr[id]=s;world.add(s,s.line)}}
+ taken=new Set(a.filter(x=>x[1].at).map(x=>posOf(x[1])));const key=p=>p.name+p.img+posOf(p);
+ for(const id in spr)if(!P[id]?.at||spr[id].key!==key(P[id])){balls.remove(spr[id]);delete spr[id]}
+ for(const[id,p]of a)if(p.at&&!spr[id]){const s=ball(p,p.slot);s.add(label(p.name));s.key=key(p);s.to=slots[posOf(p)];
+  const fresh=!calm&&Date.now()-p.at<6000;s.position.copy(fresh?new T.Vector3(0,3,12):s.to);if(fresh)ding([880,1320]);spr[id]=s;balls.add(s)}}
 function open_(id){const p=P[id],me=JSON.parse(localStorage.getItem('me')||'null'),mine=me?.id===id;sel=id;$('who').textContent='@'+p.name;preview(p);
  $('msg').textContent=p.at?'Oyuncaq artıq ağacdadır.':me&&!mine?'Yalnız öz oyuncağını yerləşdirə bilərsən.':'';
  $('said').textContent=p.note?'💬 '+p.note:'';$('note').value=p.note||'';$('note').hidden=$('save').hidden=!mine;
- $('act').hidden=!(!me||mine&&!p.at);$('code').hidden=!!me;$('act').textContent=mine?'Ağaca əlavə et':'Daxil ol';$('dlg').showModal()}
+ $('act').hidden=!(!me||mine&&!p.at);$('code').hidden=!!me;$('act').textContent=mine?'Yer seç':'Daxil ol';$('show').hidden=!p.at;$('dlg').showModal()}
+// overlay pass: ornaments are never buried inside the branches
+const over=new T.Scene,balls=new T.Group,tl2=new T.DirectionalLight(0xffffff,.6);tl2.position.set(3,6,9);over.add(balls,tl2,new T.HemisphereLight(0xffffff,0x333355,.9));R.autoClear=false;
+const mk=document.createElement('canvas');mk.width=mk.height=128;{const g=mk.getContext('2d');g.fillStyle='#07112bcc';g.strokeStyle='#ffd966';g.lineWidth=9;g.setLineDash([18,10]);g.beginPath();g.arc(64,64,54,0,7);g.fill();g.stroke();g.fillStyle='#ffd966';g.fillRect(58,32,12,64);g.fillRect(32,58,64,12)}
+const marks=S.map((_,i)=>{const m=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(mk)}));m.i=i;return m});
+let taken=new Set,pick=null,spin=null,glow,until=0;
+function frame(noMarks){const r=world.rotation.y,now=Date.now();balls.rotation.y=r;for(const c of balls.children)c.visible=Math.cos(Math.atan2(c.position.x,c.position.z)+r)>-.1;
+ marks.forEach(m=>{m.visible=m.visible&&!noMarks&&!taken.has(m.i);m.scale.setScalar(pick===m.i?1.3+.15*Math.sin(now/150):.8)});R.clear();R.render(scene,cam);R.clearDepth();R.render(over,cam)}
+function tick(){if(spin!==null){const d=Math.atan2(Math.sin(spin-world.rotation.y),Math.cos(spin-world.rotation.y));world.rotation.y+=calm?d:d*.08;if(Math.abs(d)<.01)spin=null}
+ for(const id in spr)spr[id].scale.setScalar(BR*(id===glow&&Date.now()<until?1.3+.2*Math.sin(Date.now()/150):1))}
+const showAt=(i,id)=>{spin=-Math.atan2(slots[i].x,slots[i].z);glow=id;until=Date.now()+5000;$('stage').scrollIntoView({behavior:'smooth'})};
+function bar(t,can){$('bar').hidden=false;$('hint').textContent=t;$('hang').hidden=!can}
+function tap(e){const b=R.domElement.getBoundingClientRect(),ray=new T.Raycaster;ray.setFromCamera({x:(e.clientX-b.left)/b.width*2-1,y:1-(e.clientY-b.top)/b.height*2},cam);over.updateMatrixWorld();
+ const h=ray.intersectObjects(marks.filter(m=>m.visible))[0];if(!h)return;const me=getMe(),p=me&&P[me.id];
+ if(!p)return bar('Əvvəlcə siyahıda adına basıb daxil ol.');if(p.at)return bar('Oyuncağın artıq ağacdadır.');pick=h.object.i;bar('Bu yeri seçdin.',true)}
+$('cancel').onclick=()=>{$('bar').hidden=true;pick=null};
+$('hang').onclick=async()=>{const me=getMe();$('hang').disabled=true;try{await api('place',{...me,pos:pick});$('bar').hidden=true;showAt(pick,me.id);pick=null}catch(e){bar(e.message);pick=null;if(e.message==='Yenidən daxil olun'){localStorage.removeItem('me');open_(me.id)}}$('hang').disabled=false};
+$('show').onclick=()=>{$('dlg').close();if(ready)showAt(posOf(P[sel]),sel)};
 const api=async(u,b)=>{const r=await fetch('/api/'+u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
 $('x').onclick=()=>$('dlg').close();
 $('save').onclick=async()=>{try{await api('note',{...JSON.parse(localStorage.getItem('me')),note:$('note').value});$('msg').textContent='Not saxlanıldı';$('said').textContent=$('note').value&&'💬 '+$('note').value}catch(e){$('msg').textContent=e.message;if(e.message==='Yenidən daxil olun'){localStorage.removeItem('me');$('dlg').close();open_(sel)}}};
 $('act').onclick=async()=>{const me=JSON.parse(localStorage.getItem('me')||'null');$('act').disabled=true;try{
- if(me?.id===sel){await api('place',me);$('dlg').close()}else{const{token}=await api('login',{id:sel,code:$('code').value});localStorage.setItem('me',JSON.stringify({id:sel,token}));$('dlg').close();open_(sel)}
+ if(me?.id===sel){$('dlg').close();bar('Ağacda boş + yerinə toxun. Ağacı fırlada bilərsən.')}else{const{token}=await api('login',{id:sel,code:$('code').value});localStorage.setItem('me',JSON.stringify({id:sel,token}));$('dlg').close();open_(sel)}
 }catch(e){$('msg').textContent=e.message;if(e.message==='Yenidən daxil olun'){localStorage.removeItem('me');$('code').hidden=false;$('act').textContent='Daxil ol'}}$('act').disabled=false};
 // audio: synthesized Jingle Bells (1857, public domain)
 let ac,gain,loop;const audio=()=>{ac||(ac=new AudioContext,gain=ac.createGain(),gain.gain.value=$('vol').value,gain.connect(ac.destination));ac.resume()};
@@ -58,11 +75,11 @@ const snow=cloud(600,0xffffff,.06),party=cloud(500,0,.16);party.geometry.setAttr
 // gifts
 const gifts=[[-3.2,0xb3202e],[-2,0x0f7a4a],[2.3,0x2451b3],[3.4,0xf4cf73]].map(([x,col])=>{const g=new T.Group,box=(w,h,d,c,y)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c}));m.position.y=y;return m};const lid=new T.Group;lid.add(box(1,.18,1,col,0),box(.18,.2,1.02,0xfff3c4,0));lid.position.y=.8;g.add(box(.9,.75,.9,col,.37),lid);g.position.set(x,0,3);g.lid=lid;world.add(g);return g});
 function fall(c,v){const a=c.geometry.attributes.position;for(let i=1;i<a.array.length;i+=3)a.array[i]=a.array[i]<0?14:a.array[i]-v;a.needsUpdate=true}
-let drag=null;R.domElement.onpointerdown=e=>drag=e.clientX;addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(drag!==null){world.rotation.y+=(e.clientX-drag)*.008;drag=e.clientX}});
+let drag=null;let start;R.domElement.onpointerdown=e=>{drag=e.clientX;start=[e.clientX,e.clientY];spin=null};R.domElement.onpointerup=e=>{if(start&&Math.hypot(e.clientX-start[0],e.clientY-start[1])<8)tap(e)};addEventListener('pointerup',()=>drag=null);addEventListener('pointermove',e=>{if(drag!==null){world.rotation.y+=(e.clientX-drag)*.008;drag=e.clientX}});
 addEventListener('pointercancel',()=>drag=null);addEventListener('keydown',e=>{if(!$('dlg').open)world.rotation.y+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0});
-R.setAnimationLoop(()=>{if(!calm){fall(snow,.015);if(finalOn){fall(party,.04);sun.intensity=.9+Math.sin(Date.now()/250)*.4}}for(const s of Object.values(spr)){s.position.lerp(s.to,.05);s.rotation.y=-world.rotation.y}if(shown&&$('dlg').open){shown.rotation.y=calm?0:Math.sin(Date.now()/900)*.5;mini.render(ms,mc)}if(finalOn)gifts.forEach(g=>g.lid.position.y+=(1.35-g.lid.position.y)*.03);R.render(scene,cam)});
+R.setAnimationLoop(()=>{if(!calm){fall(snow,.015);if(finalOn){fall(party,.04);sun.intensity=.9+Math.sin(Date.now()/250)*.4}}for(const s of Object.values(spr)){s.position.lerp(s.to,.05);s.rotation.y=-world.rotation.y}if(shown&&$('dlg').open){shown.rotation.y=calm?0:Math.sin(Date.now()/900)*.5;mini.render(ms,mc)}if(finalOn)gifts.forEach(g=>g.lid.position.y+=(1.35-g.lid.position.y)*.03);tick();frame()});
 $('dl').onclick=()=>{const c=document.createElement('canvas'),el=R.domElement,w=c.width=1080,g=c.getContext('2d'),keep=world.rotation.y;c.height=1920;g.fillStyle='#07112b';g.fillRect(0,0,w,1920);
- [0,Math.PI].forEach((r,i)=>{world.rotation.y=r;Object.values(spr).forEach(b=>b.rotation.y=-r);R.render(scene,cam);const k=Math.min(w/el.width,850/el.height);g.drawImage(el,(w-el.width*k)/2,200+i*850+(850-el.height*k)/2,el.width*k,el.height*k)});world.rotation.y=keep;
+ [0,Math.PI].forEach((r,i)=>{world.rotation.y=r;Object.values(spr).forEach(b=>b.rotation.y=-r);frame(true);const k=Math.min(w/el.width,850/el.height);g.drawImage(el,(w-el.width*k)/2,200+i*850+(850-el.height*k)/2,el.width*k,el.height*k)});world.rotation.y=keep;
  g.fillStyle='#f4cf73';g.textAlign='center';g.font='bold 68px serif';g.fillText('Christmas Tree Together 2027',w/2,140,1020);const a=document.createElement('a');a.href=c.toDataURL();a.download='tree-2027.png';a.click()};
 fetch('/api/config').then(r=>r.json()).then(cfg=>{firebase.initializeApp(cfg);const db=firebase.database();let seen=false;
  db.ref('.info/connected').on('value',s=>{if(s.val())seen=true;$('off').hidden=!seen||s.val()});
