@@ -1,0 +1,17 @@
+<!doctype html><html lang="az"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><link rel="stylesheet" href="s.css"><h1>Admin</h1>
+<div style="max-width:620px;margin:auto;padding:12px"><p id="msg" role="status"></p><p id="uid" style="overflow-wrap:anywhere;user-select:all"></p><button id="out" hidden>Çıxış</button><div class="row" id="in"><button id="go" class="go">Google ilə daxil ol</button></div>
+<div id="panel" hidden><div class="row"><button data-a="init">İlkin qurma</button><button data-a="add">İştirakçı əlavə et</button><button data-a="reset">Ağacı sıfırla</button><a href="/" target="_blank"><button>Ağaca bax</button></a></div><p id="st"></p><ul id="ls"></ul></div><input id="f" type="file" accept="image/*" hidden></div>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script><script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script><script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-auth-compat.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+const pick=()=>new Promise(res=>{$('f').value='';$('f').onchange=async()=>{const b=await createImageBitmap($('f').files[0]),c=document.createElement('canvas'),m=Math.min(b.width,b.height);c.width=c.height=320;c.getContext('2d').drawImage(b,(b.width-m)/2,(b.height-m)/2,m,m,0,0,320,320);res(c.toDataURL('image/jpeg',.85))};$('f').click()});
+async function run(act,extra={}){try{const r=await fetch('/api/admin',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await firebase.auth().currentUser.getIdToken()},body:JSON.stringify({act,...extra})}),j=await r.json();if(!r.ok)throw Error(j.error);$('msg').textContent='Hazırdır';if(j.code)prompt('Kodu kopyalayın (bir daha göstərilməyəcək):',j.code)}catch(e){$('msg').textContent=e.message}}
+const btn=(t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;return b};
+fetch('/api/config').then(r=>r.json()).then(c=>{firebase.initializeApp(c);const au=firebase.auth();
+$('go').onclick=()=>au.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e=>$('msg').textContent='Giriş alınmadı: '+e.code);
+$('out').onclick=()=>au.signOut();
+au.onAuthStateChanged(u=>{$('in').hidden=!!u;$('panel').hidden=!u;$('out').hidden=!u;$('uid').textContent=u?u.email+', UID: '+u.uid:''});
+firebase.database().ref('public').on('value',s=>{const a=Object.entries(s.val()?.p||{});$('st').textContent=`${a.filter(x=>x[1].at).length}/${a.length} bəzəyib`;
+$('ls').replaceChildren(...a.map(([id,p])=>{const li=document.createElement('li'),n=document.createElement('span');n.textContent=`@${p.name} ${p.at?'✅':'⏳'}`;n.style.flex=1;li.append(n,btn('Kod',()=>confirm('Yeni kod? Köhnə giriş ləğv olunacaq.')&&run('code',{id})),btn('Ad',()=>{const name=prompt('Username',p.name);name&&run('edit',{id,name})}),btn('Şəkil',async()=>run('edit',{id,img:await pick()})));return li}))})});
+document.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a==='add'){const name=prompt('Username');if(name){$('msg').textContent='Şəkil seçin';const img=await pick();run(a,{name,img})}}else if(a==='reset'){run(a,{confirm:prompt('Təsdiq üçün SIFIRLA yazın')})}else run(a)});
+</script>

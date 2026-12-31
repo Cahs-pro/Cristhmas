@@ -1,0 +1,9 @@
+*{box-sizing:border-box;margin:0}body{font:15px/1.5 Nunito,system-ui,sans-serif;background:#07112b;color:#fdf6e3}
+h1{font:700 clamp(22px,4vw,34px) 'Playfair Display',serif;color:#f4cf73;text-align:center;padding:12px}
+button,input,select{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #f4cf7366;background:#132251;color:inherit;min-height:44px}
+button{cursor:pointer}.go{background:#b3202e}:focus-visible{outline:3px solid #f4cf73}
+main{display:grid;grid-template-columns:1fr 320px;gap:12px;padding:0 12px 20px}#stage{height:80vh;position:relative;touch-action:pan-y}canvas{display:block}
+li{list-style:none;display:flex;gap:10px;align-items:center;padding:6px 0}li img{width:40px;height:40px;border-radius:50%;border:2px solid #777}li.on img{border-color:#f4cf73}li button{flex:1;text-align:left;overflow:hidden}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}dialog{margin:auto;background:#0e1b42;color:inherit;border:2px solid #f4cf73;border-radius:16px;padding:20px;width:min(340px,92vw);text-align:center}dialog canvas{margin:auto;width:180px}dialog input{width:100%;margin:8px 0}
+#final{position:absolute;inset:auto 0 4%;text-align:center;pointer-events:none;text-shadow:0 2px 12px #000}body.end{background:#020611}[hidden]{display:none!important}#off{background:#b3202e;text-align:center}
+@media(max-width:760px){main{grid-template-columns:1fr}#stage{height:68vh}}
