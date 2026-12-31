@@ -1,7 +1,9 @@
 const L=require('./_lib');
 module.exports=L.post(async(b,q)=>{
  const u=await L.A.auth().verifyIdToken((q.headers.authorization||'').slice(7),true).catch(()=>L.fail(401,'Giriş tələb olunur'));
- if(u.uid!==process.env.ADMIN_UID)L.fail(403,'Admin deyilsiniz');
+ const want=String(process.env.ADMIN_UID||'').replace(/["'\s]/g,'');
+ if(!want)L.fail(403,'ADMIN_UID Vercel-də yoxdur. Əlavə edib Redeploy edin');
+ if(u.uid!==want)L.fail(403,'Admin deyilsiniz. Sizin UID: '+u.uid+' ('+u.email+'). ADMIN_UID '+want.slice(0,4)+'… ilə başlayır');
  const db=L.db,{act,id}=b,pub=db.ref('public');
  const name=String(b.name||'').trim().replace(/^@/,'').slice(0,30);
  const img=/^data:image\/jpeg;base64,/.test(b.img)&&b.img.length<2e5?b.img:null;
