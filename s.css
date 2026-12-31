@@ -7,3 +7,4 @@ li{list-style:none;display:flex;gap:10px;align-items:center;padding:6px 0}li img
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}dialog{margin:auto;background:#0e1b42;color:inherit;border:2px solid #f4cf73;border-radius:16px;padding:20px;width:min(340px,92vw);text-align:center}dialog canvas{margin:auto;width:180px}dialog input{width:100%;margin:8px 0}
 #final{position:absolute;inset:auto 0 4%;text-align:center;pointer-events:none;text-shadow:0 2px 12px #000}body.end{background:#020611}[hidden]{display:none!important}#off{background:#b3202e;text-align:center}
 @media(max-width:760px){main{grid-template-columns:1fr}#stage{height:68vh}}
+textarea{width:100%;font:inherit;padding:10px;border-radius:8px;background:#132251;color:inherit;border:1px solid #f4cf7366}#said,#notes li{overflow-wrap:anywhere;white-space:pre-wrap}
