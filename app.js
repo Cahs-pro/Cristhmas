@@ -9,7 +9,8 @@ let slots=[],P={},spr={},sel,finalOn=false,ready=false;
 const S=[[.18,-.5],[.31,.55],[.44,-.25],[.18,.5],[.57,.05],[.31,-.45],[.44,.8],[.69,-.4],[.18,0],[.57,-.75],[.69,.45],[.31,.05],[.44,-.8],[.8,0],[.18,-1],[.18,1],[.31,1.05],[.31,-.95],[.44,.3],[.57,.75]];
 const BR=.48;let G;
 const geo=fetch('a/ball.json').then(r=>r.json()).then(d=>G=Object.fromEntries(Object.entries(d).map(([k,v])=>{const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(v.p,3));g.setIndex(v.i);g.computeVertexNormals();return[k,g]})));
-new T.FBXLoader().load('a/tree.fbx',o=>{
+const mgr=new T.LoadingManager;mgr.setURLModifier(u=>/normal[^/]*\.png$/i.test(u)?'data:image/gif;base64,R0lGODlhAQABAIAAAICA/wAAACwAAAAAAQABAAACAkQBADs=':u);
+new T.FBXLoader(mgr).load('a/tree.fbx',o=>{
  const m1=new T.MeshStandardMaterial({map:tex('c1.jpg'),alphaMap:tex('m1.png'),alphaTest:.5,emissiveMap:tex('e1.jpg'),emissive:0xffffff,side:T.DoubleSide}),m2=new T.MeshStandardMaterial({map:tex('c2.jpg'),side:T.DoubleSide}),leaves=[];
  o.traverse(n=>{if(n.isLight||n.isCamera)n.visible=false;if(!n.isMesh)return;const f=m=>/set2/i.test(m.name)?m2:m1,a=[].concat(n.material).map(f);if(a.includes(m2))leaves.push(n);n.material=Array.isArray(n.material)?a:a[0]});
  let b=new T.Box3().setFromObject(o);o.scale.multiplyScalar(10/(b.max.y-b.min.y));b.setFromObject(o);const c=b.getCenter(new T.Vector3);o.position.sub(new T.Vector3(c.x,b.min.y,c.z));world.add(o);world.updateMatrixWorld(true);
